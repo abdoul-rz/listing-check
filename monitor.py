@@ -54,8 +54,25 @@ def scrape(html):
 
 
 def send(rows):
-    token = os.environ['TELEGRAM_BOT_TOKEN']
-    chat_id = os.environ['TELEGRAM_CHAT_ID']
+    token = os.environ.get('TELEGRAM_BOT_TOKEN', '').strip()
+    chat_id = os.environ.get('TELEGRAM_CHAT_ID', '').strip()
+    if not token:
+        raise RuntimeError('TELEGRAM_BOT_TOKEN is empty or unavailable to this workflow')
+    if not re.fullmatch(r'\d+:[A-Za-z0-9_-]+', token):
+        raise RuntimeError('TELEGRAM_BOT_TOKEN has unexpected formatting; use only the raw BotFather token')
+    if not re.fullmatch(r'-?\d+', chat_id):
+        raise RuntimeError('TELEGRAM_CHAT_ID must contain only the numeric chat ID')
+    try:
+        check = requests.get(f'https://api.telegram.org/bot{token}/getMe', timeout=30)
+        verified = check.json()
+    except (requests.RequestException, ValueError):
+        raise RuntimeError('Could not verify Telegram bot; connectivity error') from None
+    if not check.ok or not verified.get('ok'):
+        raise RuntimeError(
+            f'Telegram bot verification failed (HTTP {check.status_code}). '
+            'The configured token was not accepted; chat ID has not been used yet.'
+        )
+    print('Telegram bot authentication verified')
     for row in rows:
         text = (f"Nouveau logement in’li\n{row['details']}\n"
                 f"{row['rent']} € / mois charges comprises\n{row['url']}")
