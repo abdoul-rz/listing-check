@@ -1,0 +1,94 @@
+import argparse
+import json
+import os
+import re
+import smtplib
+import ssl
+from decimal import Decimal
+from email.message import EmailMessage
+from pathlib import Path
+from urllib.parse import urljoin
+
+import requests
+from bs4 import BeautifulSoup
+
+URL = 'https://www.inli.fr/locations/offres/paris-departement_d:75'
+STATE = Path('state.json')
+
+
+def scrape(html):
+    soup = BeautifulSoup(html, 'html.parser')
+    heading = soup.select_one('.sf-results-head h5')
+    count = re.search(r'([\d\s\u202f]+)\s+logements?', heading.get_text() if heading else '')
+    if not count:
+        raise RuntimeError('Cannot verify results count; refusing incomplete snapshot')
+    expected = int(re.sub(r'\s', '', count[1]))
+    cards = soup.select('.ads-results .featured-item')
+    # Fail closed if pagination is introduced instead of silently missing listings.
+    if len(cards) != expected:
+        raise RuntimeError(f'Expected {expected} listings, got {len(cards)}; check pagination')
+    rows = {}
+    for card in cards:
+        link = card.select_one('a[href]')
+        details = card.select_one('.featured-details')
+        price = card.select_one('.featured-price')
+        if not link or not details or not price:
+            raise RuntimeError('Listing structure changed')
+        href = link['href']
+        postal = re.search(r'/location-appartement-paris-(750(?:0[1-9]|1\d|20))/', href)
+        text = details.get_text(' ', strip=True)
+        rooms = re.search(r'(\d+)\s*pièces?', text, re.I)
+        if not rooms and re.search(r'\bstudio\b', text, re.I):
+            rooms_count = 1
+        elif rooms:
+            rooms_count = int(rooms[1])
+        else:
+            raise RuntimeError(f'Unknown room count: {text}')
+        rent = re.search(r'([\d\s\u202f]+(?:[,.]\d+)?)\s*€\s*cc\b', price.get_text(' ', strip=True), re.I)
+        if not rent or not postal:
+            raise RuntimeError(f'Unverified rent or Paris location: {href}')
+        amount = Decimal(re.sub(r'\s', '', rent[1]).replace(',', '.'))
+        listing_id = href.rstrip('/').split('/')[-1]
+        if listing_id in rows:
+            raise RuntimeError('Duplicate listing ID')
+        rows[listing_id] = dict(id=listing_id, details=text, rooms=rooms_count,
+                                rent=str(amount), url=urljoin(URL, href))
+    return rows
+
+
+def send(rows):
+    message = EmailMessage()
+    message['From'] = os.environ['GMAIL_USER']
+    message['To'] = os.environ.get('ALERT_TO') or os.environ['GMAIL_USER']
+    message['Subject'] = f"in’li : {len(rows)} nouveau(x) logement(s) correspondant à vos critères"
+    message.set_content('\n\n'.join(
+        f"{r['details']}\n{r['rent']} € / mois charges comprises\n{r['url']}" for r in rows
+    ))
+    with smtplib.SMTP_SSL('smtp.gmail.com', 465, context=ssl.create_default_context(), timeout=30) as smtp:
+        smtp.login(os.environ['GMAIL_USER'], os.environ['GMAIL_APP_PASSWORD'])
+        smtp.send_message(message)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--dry-run', action='store_true')
+    args = parser.parse_args()
+    response = requests.get(URL, timeout=45)
+    response.raise_for_status()
+    current = scrape(response.text)
+    seen = set(json.loads(STATE.read_text())['ever_seen']) if STATE.exists() else set()
+    matches = [r for key, r in current.items() if key not in seen
+               and r['rooms'] >= 2 and Decimal(r['rent']) < 1300]
+    print(f'{len(current)} listings verified; {len(matches)} new matches')
+    if args.dry_run:
+        print(json.dumps(matches, ensure_ascii=False, indent=2))
+        return
+    if matches:
+        send(matches)
+    temporary = STATE.with_suffix('.tmp')
+    temporary.write_text(json.dumps({'ever_seen': sorted(seen | current.keys())}, indent=2) + '\n')
+    temporary.replace(STATE)
+
+
+if __name__ == '__main__':
+    main()
