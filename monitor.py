@@ -2,10 +2,7 @@ import argparse
 import json
 import os
 import re
-import smtplib
-import ssl
 from decimal import Decimal
-from email.message import EmailMessage
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -57,16 +54,22 @@ def scrape(html):
 
 
 def send(rows):
-    message = EmailMessage()
-    message['From'] = os.environ['GMAIL_USER']
-    message['To'] = os.environ.get('ALERT_TO') or os.environ['GMAIL_USER']
-    message['Subject'] = f"in’li : {len(rows)} nouveau(x) logement(s) correspondant à vos critères"
-    message.set_content('\n\n'.join(
-        f"{r['details']}\n{r['rent']} € / mois charges comprises\n{r['url']}" for r in rows
-    ))
-    with smtplib.SMTP_SSL('smtp.gmail.com', 465, context=ssl.create_default_context(), timeout=30) as smtp:
-        smtp.login(os.environ['GMAIL_USER'], os.environ['GMAIL_APP_PASSWORD'])
-        smtp.send_message(message)
+    token = os.environ['TELEGRAM_BOT_TOKEN']
+    chat_id = os.environ['TELEGRAM_CHAT_ID']
+    for row in rows:
+        text = (f"Nouveau logement in’li\n{row['details']}\n"
+                f"{row['rent']} € / mois charges comprises\n{row['url']}")
+        # Avoid raising HTTP exceptions that could expose the token-bearing URL.
+        try:
+            response = requests.post(
+                f'https://api.telegram.org/bot{token}/sendMessage',
+                json={'chat_id': chat_id, 'text': text}, timeout=30,
+            )
+            success = response.ok and response.json().get('ok')
+        except (requests.RequestException, ValueError):
+            raise RuntimeError('Telegram delivery failed; check connectivity and secrets') from None
+        if not success:
+            raise RuntimeError('Telegram rejected message; check bot token and chat ID')
 
 
 def main():
