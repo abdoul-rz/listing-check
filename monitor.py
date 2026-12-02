@@ -65,11 +65,13 @@ def send(rows):
                 f'https://api.telegram.org/bot{token}/sendMessage',
                 json={'chat_id': chat_id, 'text': text}, timeout=30,
             )
-            success = response.ok and response.json().get('ok')
+            result = response.json()
+            success = response.ok and result.get('ok')
         except (requests.RequestException, ValueError):
             raise RuntimeError('Telegram delivery failed; check connectivity and secrets') from None
         if not success:
-            raise RuntimeError('Telegram rejected message; check bot token and chat ID')
+            description = str(result.get('description', 'Unknown error')).replace(token, '[REDACTED]')
+            raise RuntimeError(f'Telegram rejected message ({response.status_code}): {description}')
 
 
 def main():
