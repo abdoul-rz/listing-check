@@ -32,6 +32,12 @@ def scrape(html):
         if not link or not details or not price:
             raise RuntimeError('Listing structure changed')
         href = link['href']
+        # A room rental is not a whole T2+ apartment, even when its description
+        # mentions the room count of the shared dwelling. Count its card above,
+        # but exclude it before parsing apartment-specific fields.
+        if re.fullmatch(r'/location-chambre-paris-750(?:0[1-9]|1\d|20)/[^/]+/?', href):
+            print('Excluded room rental (not a whole apartment)')
+            continue
         postal = re.search(r'/location-appartement-paris-(750(?:0[1-9]|1\d|20))/', href)
         text = details.get_text(' ', strip=True)
         rooms = re.search(r'(\d+)\s*pièces?', text, re.I)
