@@ -11,6 +11,8 @@ from bs4 import BeautifulSoup
 
 URL = 'https://www.inli.fr/locations/offres/paris-departement_d:75'
 STATE = Path('state.json')
+# Some listing sources include an arrondissement slug before the postal code.
+PARIS_SLUG = r'paris-(?:\d{1,2}(?:er|eme|e)-)?(750(?:0[1-9]|1\d|20))'
 
 
 def scrape(html):
@@ -35,10 +37,10 @@ def scrape(html):
         # A room rental is not a whole T2+ apartment, even when its description
         # mentions the room count of the shared dwelling. Count its card above,
         # but exclude it before parsing apartment-specific fields.
-        if re.fullmatch(r'/location-chambre-paris-750(?:0[1-9]|1\d|20)/[^/]+/?', href):
+        if re.fullmatch(rf'/location-chambre-{PARIS_SLUG}/[^/]+/?', href):
             print('Excluded room rental (not a whole apartment)')
             continue
-        postal = re.search(r'/location-appartement-paris-(750(?:0[1-9]|1\d|20))/', href)
+        postal = re.fullmatch(rf'/location-appartement-{PARIS_SLUG}/[^/]+/?', href)
         text = details.get_text(' ', strip=True)
         rooms = re.search(r'(\d+)\s*pièces?', text, re.I)
         if not rooms and re.search(r'\bstudio\b', text, re.I):

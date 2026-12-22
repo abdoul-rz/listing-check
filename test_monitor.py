@@ -30,6 +30,25 @@ class ScrapeTests(unittest.TestCase):
             details='Chambre en colocation', price='Nous consulter',
         ))), {})
 
+    def test_apartment_arrondissement_url_variants(self):
+        for slug in ('paris-75018', 'paris-18eme-75018', 'paris-1er-75001',
+                     'paris-2e-75002', 'paris-20eme-75020'):
+            with self.subTest(slug=slug):
+                rows = scrape(page(card(f'/location-appartement-{slug}/441-3122-9844')))
+                self.assertEqual(list(rows), ['441-3122-9844'])
+
+    def test_room_with_arrondissement_is_excluded(self):
+        self.assertEqual(scrape(page(card(
+            '/location-chambre-paris-15eme-75015/PRV-341517',
+            details='Chambre en colocation', price='Nous consulter',
+        ))), {})
+
+    def test_invalid_paris_postal_codes_still_fail(self):
+        for postal in ('75000', '75021', '75118', '69001'):
+            with self.subTest(postal=postal):
+                with self.assertRaisesRegex(RuntimeError, 'Unverified rent or Paris location'):
+                    scrape(page(card(f'/location-appartement-paris-18eme-{postal}/PRV-1')))
+
     def test_incomplete_results_still_fail(self):
         with self.assertRaisesRegex(RuntimeError, 'Expected 2 listings'):
             scrape(page(card('/location-chambre-paris-75015/PRV-341517'), count=2))
