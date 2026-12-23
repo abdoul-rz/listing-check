@@ -12,6 +12,7 @@ from pathlib import Path
 import requests
 
 from monitor import STATE, URL, qualifies, scrape
+from sources import SOURCES
 
 
 def notification(row, previously_seen=False):
@@ -65,12 +66,25 @@ def main():
             'status': 'error', 'error': f'{type(exc).__name__}: {exc}',
             'proposed_health_message': '⚠️ Vérification in’li en panne : consulter GitHub Actions.',
         }
+    # Each source is isolated: a failure does not hide another source's results.
+    for name, scraper in SOURCES.items():
+        try:
+            rows = scraper()
+            report['sources'][name] = {
+                'status': 'ok', 'apartments_parsed': len(rows), **assess(rows, set()),
+                'note': 'Preview only; no notification history yet for this source.',
+            }
+        except Exception as exc:
+            report['sources'][name] = {
+                'status': 'error', 'error': f'{type(exc).__name__}: {exc}',
+                'proposed_health_message': f'⚠️ Vérification {name} en panne.',
+            }
     report['duration_seconds'] = round(time.monotonic() - started, 2)
     Path('shadow-report.json').write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8'
     )
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    if report['sources']['inli']['status'] != 'ok':
+    if any(source['status'] != 'ok' for source in report['sources'].values()):
         raise SystemExit(1)
 
 

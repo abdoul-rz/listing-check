@@ -37,6 +37,7 @@ class ShadowTests(unittest.TestCase):
             with patch('shadow.STATE', Path(directory) / 'absent.json'), \
                  patch('shadow.requests.get', side_effect=RuntimeError('test failure')), \
                  patch('shadow.requests.post') as post, \
+                 patch('shadow.SOURCES', {}), \
                  patch('shadow.Path', return_value=path), \
                  patch('builtins.print'):
                 with self.assertRaises(SystemExit):
