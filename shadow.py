@@ -24,7 +24,7 @@ def notification(row, previously_seen=False):
     return {
         'text': (f"{title}\n\n📍 {row['details']}\n"
                  f"💶 {amount} €/mois charges comprises\n"
-                 '✅ Paris · toutes surfaces et tous nombres de pièces · moins de 1 300 €\n'
+                 '✅ Paris · plus de 30 m² · tous nombres de pièces · moins de 1 300 €\n'
                  f"Référence : {row['id']}"),
         'reply_markup': {'inline_keyboard': [[
             {'text': '🔗 Voir l’annonce', 'url': row['url']}

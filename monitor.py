@@ -9,6 +9,8 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
+from criteria import qualifies
+
 URL = 'https://www.inli.fr/locations/offres/paris-departement_d:75'
 STATE = Path('state.json')
 # Some listing sources include an arrondissement slug before the postal code.
@@ -60,10 +62,6 @@ def scrape(html):
                                 rent=str(amount), url=urljoin(URL, href))
     return rows
 
-
-def qualifies(row):
-    # scrape() already restricts results to whole apartments in Paris.
-    return Decimal(row['rent']) < Decimal('1300')
 
 
 def send(rows):

@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from monitor import send
+from criteria import qualifies
 
 HISTORY = Path('telegram-history.json')
 REPORT = Path('shadow-report.json')
@@ -26,7 +27,7 @@ def valid_candidate(row):
     try:
         rent = Decimal(row['rent'])
         url = urlsplit(row['url'])
-        return (rent.is_finite() and 0 < rent < 1300
+        return (rent.is_finite() and qualifies(row)
                 and url.scheme == 'https' and bool(url.hostname) and not url.username
                 and len(row['details']) < 2000 and len(row['url']) < 1000)
     except (InvalidOperation, ValueError):

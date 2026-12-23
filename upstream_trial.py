@@ -13,6 +13,8 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from criteria import surface_m2
+
 VENDOR = Path(__file__).parent / 'vendor' / 'house_alert'
 EXTRA_SLUGS = {
     'gestia', 'pichet', 'citya', 'ca', 'oralia', 'etoile', 'pgi',
@@ -29,7 +31,7 @@ def load_scrapers():
         sys.path.insert(0, path)
     # Set constants BEFORE importing agencies that build search URLs at import time.
     from utils import utils as config
-    config.MIN_SIZE = 0
+    config.MIN_SIZE = 30
     config.MAX_SIZE = None
     config.MAX_PRICE = 1300
     config.MAX_PRICE_PER_SQM = math.inf
@@ -64,6 +66,9 @@ def candidate(item, slug):
         return None, 'unknown_rent'
     if rent >= 1300:
         return None, 'over_budget'
+    area = surface_m2({'surface_m2': getattr(item, 'size_m2', None), 'details': item.size})
+    if area is None or area <= 30:
+        return None, 'surface_not_greater_than_30'
     if item.charges_included is not True:
         return None, 'charges_not_confirmed'
     # Require explicit Paris evidence, not the model's default address="Paris".
@@ -79,7 +84,7 @@ def candidate(item, slug):
         return None, 'invalid_listing_url'
     return {
         'id': f'{slug}:{item.item_id}', 'provider': item.provider,
-        'url': item.url, 'rent': str(rent),
+        'url': item.url, 'rent': str(rent), 'surface_m2': str(area),
         'details': f'{item.provider} · {item.address} · {item.size}',
     }, None
 

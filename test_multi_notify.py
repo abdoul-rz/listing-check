@@ -5,7 +5,7 @@ from multi_notify import deliver, valid_candidate
 
 
 def row(identifier='1', rent='900'):
-    return dict(id=identifier, rent=rent, details='Studio · Paris 12e · 20 m²',
+    return dict(id=identifier, rent=rent, details='Studio · Paris 12e · 42 m²',
                 url='https://example.org/listing/' + identifier, provider='Test')
 
 
@@ -54,6 +54,15 @@ class DeliveryTests(unittest.TestCase):
         for rent in ('1300', 'NaN', '-1', '0', 'not a price'):
             with self.subTest(rent=rent):
                 self.assertFalse(valid_candidate(row(rent=rent)))
+
+    def test_surface_filter_is_enforced_before_delivery(self):
+        for area in ('30', '29.9', 'unknown'):
+            with self.subTest(area=area):
+                candidate = row()
+                candidate['details'] = f'Studio Paris 12e · {area} m²'
+                sender = Mock()
+                deliver(report(candidate), set(), sender, Mock(), Mock())
+                sender.assert_not_called()
 
     def test_failed_checkpoint_stops_delivery(self):
         sender = Mock()

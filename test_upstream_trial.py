@@ -11,16 +11,19 @@ def item(**changes):
     fields = dict(price_eur=900, charges_included=True, arrondissement=12,
                   raw_text='Location appartement studio', provider='Test',
                   item_id='1', url='https://example.org/listing/1',
-                  address='Paris 12e', size='20 m²')
+                  address='Paris 12e', size='42 m²')
     fields.update(changes)
     return SimpleNamespace(**fields)
 
 
 class CandidateTests(unittest.TestCase):
-    def test_studio_without_surface_minimum(self):
-        row, reason = candidate(item(size='9 m²'), 'test')
+    def test_surface_must_be_strictly_greater_than_30(self):
+        for size in ('9 m²', '30 m²', 'unknown'):
+            with self.subTest(size=size):
+                self.assertEqual(candidate(item(size=size), 'test')[1], 'surface_not_greater_than_30')
+        row, reason = candidate(item(size='30,1 m²'), 'test')
         self.assertIsNone(reason)
-        self.assertEqual(row['rent'], '900')
+        self.assertEqual(row['surface_m2'], '30.1')
 
     def test_excludes_unknown_charges(self):
         self.assertEqual(candidate(item(charges_included=None), 'test')[1], 'charges_not_confirmed')
@@ -47,7 +50,7 @@ class CandidateTests(unittest.TestCase):
         self.assertNotIn('utils.db', sys.modules)
         self.assertNotIn('utils.notify', sys.modules)
         from utils import utils as config
-        self.assertEqual(config.MIN_SIZE, 0)
+        self.assertEqual(config.MIN_SIZE, 30)
         self.assertEqual(config.EXCLUDED_ARRONDISSEMENTS, set())
 
 
