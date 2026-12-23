@@ -6,6 +6,8 @@ from urllib.parse import urljoin, urlsplit
 import requests
 from bs4 import BeautifulSoup
 
+from photos import card_photo
+
 CDC = ('https://www.cdc-habitat.fr/Recherche/show/cdTypage=Location&order=nb_loyer_total'
        '&pagerGo=&newSearch=true&lbLieu=Paris%3B&cdTypeBien%5B%5D=Appartement'
        '&cdTypeBien%5B%5D=Maison&nbLoyerMin=&nbLoyerMax=&nbSurfaceMin=&nbSurfaceMax=&')
@@ -70,6 +72,7 @@ def cdc():
         if verified is None:
             raise RuntimeError('CDC: cannot verify charges-inclusive rent')
         row = listing('CDC Habitat', url, f'{location} · {title.get_text(" ", strip=True)}', verified)
+        row['image_url'] = card_photo(card, url)
         rows[row['id']] = row
     return rows
 
@@ -105,6 +108,7 @@ def immopolis():
             if urlsplit(detail_url).hostname != 'www.immopolis.fr':
                 raise RuntimeError('Immopolis: unexpected listing host')
             row = listing('Immopolis', detail_url, text, money(raw))
+            row['image_url'] = card_photo(card, detail_url)
             rows[row['id']] = row
         next_link = soup.select_one('a.next.page-numbers, a[rel="next"]')
         url = urljoin(url, next_link['href']) if next_link else None

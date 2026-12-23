@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from criteria import surface_m2
+from photos import first_photo
 
 VENDOR = Path(__file__).parent / 'vendor' / 'house_alert'
 EXTRA_SLUGS = {
@@ -86,6 +87,7 @@ def candidate(item, slug):
         'id': f'{slug}:{item.item_id}', 'provider': item.provider,
         'url': item.url, 'rent': str(rent), 'surface_m2': str(area),
         'details': f'{item.provider} · {item.address} · {item.size}',
+        'image_url': first_photo(getattr(item, 'images', []), item.url),
     }, None
 
 
@@ -112,10 +114,13 @@ async def inspect_source(scraper, client, semaphore):
                             rejected['detail_safety_limit'] += 1
                             continue
                         details += 1
+                        fallback_images = list(getattr(item, 'images', []))
                         enriched = await scraper.enrich(client, item)
                         if enriched is None:
                             rejected['detail_unavailable'] += 1
                             continue
+                        if not getattr(enriched, 'images', None):
+                            enriched.images = fallback_images
                         row, reason = candidate(enriched, scraper.slug)
                         if row:
                             rows.append(row)

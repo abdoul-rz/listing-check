@@ -10,6 +10,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from criteria import qualifies
+from photos import card_photo, first_photo
 
 URL = 'https://www.inli.fr/locations/offres/paris-departement_d:75'
 STATE = Path('state.json')
@@ -59,7 +60,8 @@ def scrape(html):
         if listing_id in rows:
             raise RuntimeError('Duplicate listing ID')
         rows[listing_id] = dict(id=listing_id, details=text, rooms=rooms_count,
-                                rent=str(amount), url=urljoin(URL, href))
+                                rent=str(amount), url=urljoin(URL, href),
+                                image_url=card_photo(card, URL))
     return rows
 
 
@@ -90,6 +92,26 @@ def send(rows):
                 f"💶 {row['rent']} € / mois charges comprises\n{row['url']}")
         if row.get('notice'):
             text += f"\n\n⚠️ {row['notice']}"
+        photo = first_photo([row.get('image_url')])
+        # Telegram captions have a smaller limit than text messages. Keep the
+        # complete alert by using text-only when it does not fit in a caption.
+        if photo and len(text.encode('utf-16-le')) // 2 <= 1024:
+            try:
+                photo_response = requests.post(
+                    f'https://api.telegram.org/bot{token}/sendPhoto',
+                    json={
+                        'chat_id': chat_id, 'photo': photo, 'caption': text,
+                        'reply_markup': {'inline_keyboard': [[
+                            {'text': '🔗 Voir l’annonce', 'url': row['url']}
+                        ]]},
+                    }, timeout=30,
+                )
+                photo_result = photo_response.json()
+                if photo_response.ok and isinstance(photo_result, dict) and photo_result.get('ok'):
+                    continue
+            except (requests.RequestException, ValueError):
+                pass
+            print('Photo unavailable or rejected; falling back to text alert')
         # Avoid raising HTTP exceptions that could expose the token-bearing URL.
         try:
             response = requests.post(
