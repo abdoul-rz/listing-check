@@ -61,6 +61,11 @@ def scrape(html):
     return rows
 
 
+def qualifies(row):
+    # scrape() already restricts results to whole apartments in Paris.
+    return Decimal(row['rent']) < Decimal('1300')
+
+
 def send(rows):
     token = os.environ.get('TELEGRAM_BOT_TOKEN', '').strip()
     chat_id = os.environ.get('TELEGRAM_CHAT_ID', '').strip()
@@ -108,7 +113,7 @@ def main():
     current = scrape(response.text)
     seen = set(json.loads(STATE.read_text())['ever_seen']) if STATE.exists() else set()
     matches = [r for key, r in current.items() if key not in seen
-               and r['rooms'] >= 2 and Decimal(r['rent']) < 1300]
+               and qualifies(r)]
     print(f'{len(current)} listings verified; {len(matches)} new matches')
     if args.dry_run:
         print(json.dumps(matches, ensure_ascii=False, indent=2))

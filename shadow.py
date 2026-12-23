@@ -11,11 +11,7 @@ from pathlib import Path
 
 import requests
 
-from monitor import STATE, URL, scrape
-
-
-def qualifies(row):
-    return row['rooms'] >= 2 and Decimal(row['rent']) < Decimal('1300')
+from monitor import STATE, URL, qualifies, scrape
 
 
 def notification(row, previously_seen=False):
@@ -26,7 +22,7 @@ def notification(row, previously_seen=False):
     return {
         'text': (f"{title}\n\n📍 {row['details']}\n"
                  f"💶 {amount} €/mois charges comprises\n"
-                 '✅ Paris · 2 pièces minimum · moins de 1 300 €\n'
+                 '✅ Paris · toutes surfaces et tous nombres de pièces · moins de 1 300 €\n'
                  f"Référence : {row['id']}"),
         'reply_markup': {'inline_keyboard': [[
             {'text': '🔗 Voir l’annonce', 'url': row['url']}

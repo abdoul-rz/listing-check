@@ -14,11 +14,12 @@ def row(rent='1299.99', rooms=2):
 
 
 class ShadowTests(unittest.TestCase):
-    def test_strict_budget_and_minimum_rooms(self):
+    def test_strict_budget_without_minimum_rooms(self):
         self.assertTrue(qualifies(row()))
         self.assertTrue(qualifies(row(rooms=3)))
         self.assertFalse(qualifies(row(rent='1300')))
-        self.assertFalse(qualifies(row(rooms=1)))
+        self.assertTrue(qualifies(row(rooms=1)))
+        self.assertFalse(qualifies(row(rent='1300.01', rooms=1)))
 
     def test_rich_message_has_button(self):
         message = notification(row())
