@@ -1,7 +1,8 @@
 """Read-only trial: no Telegram calls and no changes to production state.
 
-All 18 sources are included. Additional adapters remain provisional. This
-collector never sends messages; a separate workflow job delivers candidates.
+Only in’li, Oralia, Paris Gestion Immobilier and Pichet are active.
+Additional adapters remain provisional. This collector never sends messages;
+a separate workflow job delivers candidates.
 """
 import json
 import os

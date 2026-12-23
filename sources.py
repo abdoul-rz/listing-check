@@ -117,4 +117,6 @@ def immopolis():
     return rows
 
 
-SOURCES = {'cdc': cdc, 'immopolis': immopolis}
+# Paused: retain adapters so they can be restored without losing their code.
+AVAILABLE_SOURCES = {'cdc': cdc, 'immopolis': immopolis}
+SOURCES = {}

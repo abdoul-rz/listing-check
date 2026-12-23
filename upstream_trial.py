@@ -17,11 +17,13 @@ from criteria import surface_m2
 from photos import first_photo
 
 VENDOR = Path(__file__).parent / 'vendor' / 'house_alert'
-EXTRA_SLUGS = {
+AVAILABLE_EXTRA_SLUGS = {
     'gestia', 'pichet', 'citya', 'ca', 'oralia', 'etoile', 'pgi',
     'cattalanjohnson', 'concordia', 'gtf', 'brews', 'dupleix',
     'wizi', 'laforet', 'century21',
 }
+# Only these additional agencies are active; in’li runs in monitor.py.
+EXTRA_SLUGS = {'oralia', 'pgi', 'pichet'}
 DETAIL_LIMIT = 10
 SOURCE_TIMEOUT = 45
 
@@ -54,7 +56,7 @@ def load_scrapers():
 
     concordia._resolve_concordia_photo = unchanged_photo_url
     oralia.download_images = no_image_downloads
-    return ALL_SCRAPERS
+    return [scraper for scraper in ALL_SCRAPERS if scraper.slug in EXTRA_SLUGS]
 
 
 def candidate(item, slug):

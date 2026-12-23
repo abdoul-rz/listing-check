@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from upstream_trial import EXTRA_SLUGS, candidate, inspect_source, load_scrapers
+from upstream_trial import AVAILABLE_EXTRA_SLUGS, EXTRA_SLUGS, candidate, inspect_source, load_scrapers
 
 
 def item(**changes):
@@ -43,10 +43,15 @@ class CandidateTests(unittest.TestCase):
     def test_requires_residential_evidence(self):
         self.assertEqual(candidate(item(raw_text='Parking à louer'), 'test')[1], 'whole_dwelling_not_confirmed')
 
-    def test_all_15_registered_with_no_db_or_delivery_modules(self):
+    def test_only_selected_agencies_active_with_no_db_or_delivery_modules(self):
         scrapers = load_scrapers()
         self.assertEqual({s.slug for s in scrapers}, EXTRA_SLUGS)
-        self.assertEqual(len(scrapers), 15)
+        self.assertEqual({s.slug for s in scrapers}, {'oralia', 'pgi', 'pichet'})
+        self.assertEqual(len(scrapers), 3)
+        self.assertEqual(len(AVAILABLE_EXTRA_SLUGS), 15)
+        from sources import SOURCES, AVAILABLE_SOURCES
+        self.assertEqual(SOURCES, {})
+        self.assertEqual(set(AVAILABLE_SOURCES), {'cdc', 'immopolis'})
         self.assertNotIn('utils.db', sys.modules)
         self.assertNotIn('utils.notify', sys.modules)
         from utils import utils as config
