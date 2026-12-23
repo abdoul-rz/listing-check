@@ -1,7 +1,7 @@
 """Read-only trial: no Telegram calls and no changes to production state.
 
-All 18 sources are included in trials. New adapters require validation before
-production activation. Reports contain proposed messages, not delivery confirmations.
+All 18 sources are included. Additional adapters remain provisional. This
+collector never sends messages; a separate workflow job delivers candidates.
 """
 import json
 import time
@@ -73,7 +73,8 @@ def main():
             rows = scraper()
             report['sources'][name] = {
                 'status': 'ok', 'apartments_parsed': len(rows), **assess(rows, set()),
-                'note': 'Preview only; no notification history yet for this source.',
+                'candidates': [row for row in rows.values() if qualifies(row)],
+                'note': 'Delivery and deduplication are handled by the separate notification job.',
             }
         except Exception as exc:
             report['sources'][name] = {

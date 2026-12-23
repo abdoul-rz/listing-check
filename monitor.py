@@ -87,13 +87,22 @@ def send(rows):
         )
     print('Telegram bot authentication verified')
     for row in rows:
-        text = (f"Nouveau logement in’li\n{row['details']}\n"
-                f"{row['rent']} € / mois charges comprises\n{row['url']}")
+        provider = row.get('provider', 'in’li')
+        text = (f"🏠 Nouveau logement — {provider}\n\n{row['details']}\n"
+                f"💶 {row['rent']} € / mois charges comprises\n{row['url']}")
+        if row.get('notice'):
+            text += f"\n\n⚠️ {row['notice']}"
         # Avoid raising HTTP exceptions that could expose the token-bearing URL.
         try:
             response = requests.post(
                 f'https://api.telegram.org/bot{token}/sendMessage',
-                json={'chat_id': chat_id, 'text': text}, timeout=30,
+                json={
+                    'chat_id': chat_id, 'text': text,
+                    'link_preview_options': {'is_disabled': True},
+                    'reply_markup': {'inline_keyboard': [[
+                        {'text': '🔗 Voir l’annonce', 'url': row['url']}
+                    ]]},
+                }, timeout=30,
             )
             result = response.json()
             success = response.ok and result.get('ok')

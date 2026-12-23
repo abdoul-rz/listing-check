@@ -59,3 +59,39 @@ jobs:
           path: shadow-report.json
           if-no-files-found: warn
           retention-days: 7
+
+  notify-extra:
+    name: Telegram alerts for additional sources
+    needs: [monitor, shadow]
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Download this run's source report
+        uses: actions/download-artifact@v4
+        with:
+          name: shadow-report
+      - name: Send new candidates to Telegram
+        run: python multi_notify.py
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - name: Save notification history even after partial delivery
+        if: always()
+        run: |
+          if [ ! -f telegram-history.json ]; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add telegram-history.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'Update additional-source notification history'
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
