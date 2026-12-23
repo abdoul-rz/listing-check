@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from shadow import assess, main, notification, qualifies
+from shadow import assess, main, notification, qualifies, source_health
 
 
 def row(rent='1299.99', rooms=2):
@@ -45,6 +45,48 @@ class ShadowTests(unittest.TestCase):
                     main()
             self.assertEqual(json.loads(path.read_text())['sources']['inli']['status'], 'error')
             post.assert_not_called()
+
+
+class SourceHealthTests(unittest.TestCase):
+    def test_partial_outage_is_degraded_not_failed(self):
+        health = source_health({'cdc': {'status': 'error'}, 'pichet': {'status': 'trial'}})
+        self.assertEqual(health['status'], 'degraded')
+        self.assertEqual(health['sources_with_errors'], ['cdc'])
+        self.assertEqual(health['usable_sources'], 1)
+
+    def test_total_outage_still_fails(self):
+        health = source_health({'cdc': {'status': 'error'}, 'gtf': {'status': 'error'}})
+        self.assertEqual(health['status'], 'failed')
+
+    def test_empty_unverified_sources_do_not_count_as_healthy(self):
+        self.assertEqual(source_health({'ca': {'status': 'needs_review'}})['status'], 'failed')
+
+    def test_successful_empty_results_are_not_an_outage(self):
+        self.assertEqual(source_health({'inli': {'status': 'ok'}})['status'], 'ok')
+
+    def test_main_keeps_partial_results_without_exiting(self):
+        from types import SimpleNamespace
+        from test_monitor import page
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'shadow-report.json'
+            with patch('shadow.STATE', Path(directory) / 'absent.json'), \
+                 patch('shadow.requests.get', return_value=SimpleNamespace(
+                     text=page(), raise_for_status=lambda: None)), \
+                 patch('shadow.SOURCES', {'cdc': MockSourceFailure()}), \
+                 patch('shadow.collect_trials', return_value={
+                     'pichet': {'status': 'trial', 'candidates': []}}), \
+                 patch('shadow.Path', return_value=path), \
+                 patch('shadow.os.environ', {}), \
+                 patch('builtins.print'):
+                main()
+            report = json.loads(path.read_text())
+            self.assertEqual(report['health']['status'], 'degraded')
+            self.assertIn('pichet', report['sources'])
+
+
+class MockSourceFailure:
+    def __call__(self):
+        raise TimeoutError('CDC connection timed out')
 
 
 if __name__ == '__main__':

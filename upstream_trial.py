@@ -96,8 +96,9 @@ async def inspect_source(scraper, client, semaphore):
         started = time.monotonic()
         report = {
             'provider': scraper.provider, 'status': 'trial',
-            'coverage_verified': False, 'delivery_enabled': False,
-            'warnings': ['Upstream pagination and extracted prices require validation before activation.'],
+            'coverage_verified': False, 'sends_messages_in_this_job': False,
+            'delivery_handled_by': 'notify-extra',
+            'warnings': ['Provisional extraction: pagination and listing details still require verification.'],
         }
         try:
             async with asyncio.timeout(SOURCE_TIMEOUT):

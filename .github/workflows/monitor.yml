@@ -35,7 +35,7 @@ jobs:
           fi
 
   shadow:
-    name: Parallel trial (no Telegram delivery)
+    name: Collect agency listings
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -48,12 +48,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements-shadow.txt
-      - run: python -m unittest -v
-      - name: Prepare notification previews and health report
+      - run: python -m unittest -v --buffer
+      - name: Collect candidates and source health
         run: python shadow.py
       - name: Save trial report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: shadow-report
           path: shadow-report.json
@@ -75,7 +75,7 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements.txt
       - name: Download this run's source report
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: shadow-report
       - name: Send new candidates to Telegram

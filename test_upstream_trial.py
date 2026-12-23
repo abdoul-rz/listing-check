@@ -67,7 +67,8 @@ class IsolationTests(unittest.IsolatedAsyncioTestCase):
         _, report = await inspect_source(scraper, None, asyncio.Semaphore(1))
         self.assertEqual(report['status'], 'needs_review')
         self.assertFalse(report['coverage_verified'])
-        self.assertFalse(report['delivery_enabled'])
+        self.assertFalse(report['sends_messages_in_this_job'])
+        self.assertEqual(report['delivery_handled_by'], 'notify-extra')
 
     async def test_safety_limit_is_explicit(self):
         scraper = SimpleNamespace(provider='Test', slug='test',
