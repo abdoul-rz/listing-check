@@ -1,7 +1,7 @@
 """Read-only trial: no Telegram calls and no changes to production state.
 
-Only in'li is enabled initially. New sources must be verified before registration.
-Reports contain proposed messages, not delivery confirmations.
+All 18 sources are included in trials. New adapters require validation before
+production activation. Reports contain proposed messages, not delivery confirmations.
 """
 import json
 import time
@@ -13,6 +13,7 @@ import requests
 
 from monitor import STATE, URL, qualifies, scrape
 from sources import SOURCES
+from upstream_trial import EXTRA_SLUGS, collect_trials
 
 
 def notification(row, previously_seen=False):
@@ -79,12 +80,22 @@ def main():
                 'status': 'error', 'error': f'{type(exc).__name__}: {exc}',
                 'proposed_health_message': f'⚠️ Vérification {name} en panne.',
             }
+    try:
+        extra_reports = collect_trials()
+        for source in extra_reports.values():
+            source['notification_previews'] = [notification(row) for row in source.get('candidates', [])]
+        report['sources'].update(extra_reports)
+    except Exception as exc:
+        for slug in EXTRA_SLUGS:
+            report['sources'][slug] = {
+                'status': 'error', 'error': f'Trial setup failed: {type(exc).__name__}: {exc}',
+            }
     report['duration_seconds'] = round(time.monotonic() - started, 2)
     Path('shadow-report.json').write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8'
     )
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    if any(source['status'] != 'ok' for source in report['sources'].values()):
+    if any(source['status'] == 'error' for source in report['sources'].values()):
         raise SystemExit(1)
 
 

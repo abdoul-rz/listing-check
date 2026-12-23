@@ -1,0 +1,15 @@
+House-Alert scraper subset
+Source: https://github.com/rbiou/House-Alert
+Upstream revision: 29eb96ce5065fbfd8054b45e12d835582bef97b3
+Author/project attribution: rbiou (House-Alert)
+License: Apache License, Version 2.0; see LICENSE in this directory.
+
+Copied: 15 additional agency scrapers, agencies/base.py, the agency registry,
+and utils/{__init__,http,models,parsing,utils}.py.
+Modified: agencies/__init__.py selects only these 15 additional agencies and
+includes a change notice. All other vendored files are unmodified.
+The original project contained no NOTICE file at this revision.
+
+The upstream application, Telegram sender, PostgreSQL layer, workflow, and
+README are not included. Trial orchestration and filtering live outside this
+vendor directory. Do not fetch or execute floating upstream code during CI.

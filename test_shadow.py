@@ -38,6 +38,7 @@ class ShadowTests(unittest.TestCase):
                  patch('shadow.requests.get', side_effect=RuntimeError('test failure')), \
                  patch('shadow.requests.post') as post, \
                  patch('shadow.SOURCES', {}), \
+                 patch('shadow.collect_trials', return_value={}), \
                  patch('shadow.Path', return_value=path), \
                  patch('builtins.print'):
                 with self.assertRaises(SystemExit):
